@@ -9,17 +9,15 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Huella · Reconocedor de animales</title>
 <style>
-:root{--bg:#fff7fb;--ink:#35295a;--card:#fff;--pink:#ff7eb6;--sky:#5ec8f2;--mint:#7be0a9;--sun:#ffc94d;--lil:#b69cff;--mut:#7a6f9b;--line:#efe6f8}
-*{box-sizing:border-box}
-body{margin:0;color:var(--ink);font:16px/1.45 ui-rounded,"Segoe UI",system-ui,sans-serif;background:linear-gradient(180deg,#dff4ff 0,#fff1f8 260px,#fff7fb 520px) fixed;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{padding:16px 18px 4px}
-h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.5px}
-header p{margin:2px 0 0;color:var(--mut);font-size:14px}
-nav{display:flex;gap:8px;padding:10px 18px}
-nav button{flex:1;padding:11px;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;font:700 15px inherit}
-nav button.on{background:linear-gradient(135deg,var(--lil),var(--sky));border-color:transparent;color:#fff}
-main{padding:0 18px 30px;max-width:560px;margin:auto}
-.stage{position:relative;background:#2a2150;border-radius:26px;overflow:hidden;aspect-ratio:3/4;border:4px solid #fff;box-shadow:0 10px 30px rgba(182,156,255,.45)}
+:root{--ink:#35295a;--mut:#7a6f9b;--line:#efe6f8;--pink:#ff7eb6;--sky:#5ec8f2;--mint:#7be0a9;--sun:#ffc94d;--lil:#b69cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--ink);font:16px/1.45 ui-rounded,"Segoe UI",system-ui,sans-serif;background:linear-gradient(180deg,#dff4ff 0,#fff1f8 300px,#fff7fb 600px) fixed;padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px;max-width:560px;margin:auto}
+.logo{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.chip{font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px;background:#fff;border:2px solid var(--line)}
+.chip.ok{background:#d9f8e8;border-color:#a8ecc8}.chip.wait{background:#fff3c4;border-color:#ffe38a}.chip.cpu{background:#ece4ff;border-color:#d4c4ff}.chip.err{background:#ffd9de;border-color:#ffb3bd}
+main{padding:6px 18px 20px;max-width:560px;margin:auto}
+.stage{position:relative;background:#2a2150;border-radius:28px;overflow:hidden;aspect-ratio:3/4;border:4px solid #fff;box-shadow:0 12px 32px rgba(182,156,255,.45)}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .stage canvas#view{pointer-events:none}
 .frame{position:absolute;inset:16px;pointer-events:none}
@@ -28,68 +26,82 @@ main{padding:0 18px 30px;max-width:560px;margin:auto}
 .frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:14px}
 .frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:14px}
 .frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:14px}
-.stage.scan::after{content:"";position:absolute;left:8%;right:8%;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--mint),transparent);box-shadow:0 0 14px var(--mint);animation:sc 2.2s ease-in-out infinite alternate}
+.stage.scan::after{content:"";position:absolute;left:8%;right:8%;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--mint),transparent);box-shadow:0 0 14px var(--mint);animation:sc 2s ease-in-out infinite alternate}
 @keyframes sc{from{top:12%}to{top:88%}}
-@media(prefers-reduced-motion:reduce){.stage.scan::after{animation:none;top:50%}}
+.spin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(42,33,80,.55);color:#fff;font-weight:700}
+.spin b{width:46px;height:46px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:rt .8s linear infinite}
+@keyframes rt{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.stage.scan::after,.spin b{animation:none}}
+.load{height:8px;background:#fff;border-radius:4px;margin:12px 2px 0;overflow:hidden;border:1px solid var(--line)}
+.load b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--lil),var(--sky));transition:width .4s}
+#msg{color:var(--mut);font-size:14px;margin:8px 2px;min-height:22px;text-align:center}
+.ctrl{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin:6px 0 12px}
+.rb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:78px;height:78px;border:0;border-radius:50%;color:#2e2447;font:inherit;box-shadow:0 5px 0 rgba(53,41,90,.13);cursor:pointer}
+.rb span{font-size:28px;line-height:1}.rb small{font-size:12px;font-weight:800}
+.rb.big{width:100px;height:100px}.rb.big span{font-size:36px}
+.rb.pink{background:linear-gradient(135deg,#ff9ac8,#ffb98a)}.rb.mint{background:linear-gradient(135deg,#9af0c8,#8fe3ef)}.rb.sky{background:linear-gradient(135deg,#9bdcff,#b9c8ff)}
+.rb.on{background:linear-gradient(135deg,#ff7a8a,#ff9e6b);color:#fff}
+.rb:disabled{opacity:.45}
 .row{display:flex;gap:8px;margin:10px 0}
 .btn{flex:1;padding:13px 8px;border:0;border-radius:16px;color:#2e2447;font:800 15px inherit;text-align:center;box-shadow:0 4px 0 rgba(53,41,90,.12)}
-.btn.pink{background:linear-gradient(135deg,#ff9ac8,#ffb98a)}
-.btn.mint{background:linear-gradient(135deg,#9af0c8,#8fe3ef)}
-.btn.sky{background:linear-gradient(135deg,#9bdcff,#b9c8ff)}
-.btn.lil{background:linear-gradient(135deg,#cdb8ff,#f0b8ff)}
-.btn.sun{background:linear-gradient(135deg,#ffe38a,#ffc7a0)}
-.btn.on{background:linear-gradient(135deg,#ff7a8a,#ff9e6b);color:#fff}
-.btn:disabled{opacity:.45}
-.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px 16px;margin:12px 0;box-shadow:0 6px 18px rgba(182,156,255,.18)}
-.card h2{margin:0 0 4px;font-size:14px;color:var(--mut);font-weight:700}
-.big{font-size:26px;font-weight:800}
+.btn.pink{background:linear-gradient(135deg,#ff9ac8,#ffb98a)}.btn.lil{background:linear-gradient(135deg,#cdb8ff,#f0b8ff)}.btn.sun{background:linear-gradient(135deg,#ffe38a,#ffc7a0)}
+.card{background:#fff;border:2px solid var(--line);border-left:8px solid var(--c,var(--lil));border-radius:22px;padding:14px 16px;margin:12px 0;box-shadow:0 6px 18px rgba(182,156,255,.18);animation:up .35s ease both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+.card h2{margin:0 0 6px;font-size:14px;color:var(--mut);font-weight:700}
+.hd{display:flex;align-items:center;gap:12px}
+.emo{font-size:40px;line-height:1;background:#faf5ff;border-radius:18px;padding:8px}
+.hd>div:nth-child(2){flex:1}
+.big{font-size:24px;font-weight:800;line-height:1.1}
+.conf{font-weight:800;font-size:15px;background:var(--c,var(--lil));color:#2e2447;border-radius:999px;padding:6px 12px}
 .sub{color:var(--mut);font-size:13px}
-.warn{background:#fff3c4;color:#6b4f00;border-radius:14px;padding:9px 12px;margin:8px 0;font-size:14px}
+.warn{background:#fff3c4;color:#6b4f00;border-radius:14px;padding:9px 12px;margin:10px 0 0;font-size:14px}
+.sec{font-weight:800;margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.bar2{height:8px;background:var(--line);border-radius:4px;margin:3px 0 8px}
+.bar2 b{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--lil));border-radius:4px}
 .dots{display:flex;gap:8px;flex-wrap:wrap}
-.dot{display:flex;align-items:center;gap:6px;font-size:14px;background:#faf5ff;border-radius:999px;padding:4px 10px 4px 5px}
+.dot{display:flex;align-items:center;gap:6px;font-size:14px;background:#faf5ff;border-radius:999px;padding:4px 12px 4px 5px}
 .dot i{width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
-.bar{height:8px;background:var(--line);border-radius:4px;margin:3px 0 8px}
-.bar b{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--lil));border-radius:4px}
-.sec{font-weight:800;margin:12px 0 4px;font-size:14px;color:var(--mut)}
+.size{display:flex;gap:6px}
+.size span{flex:1;text-align:center;padding:8px 4px;border-radius:12px;background:#faf5ff;color:var(--mut);font-weight:700;font-size:14px}
+.size span.on{background:linear-gradient(135deg,#9af0c8,#8fe3ef);color:#2e2447}
 input{width:100%;padding:13px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:16px;margin-bottom:8px}
 .ct{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:2px dashed var(--line)}
 .ct:first-of-type{border-top:0}
 .ct div{flex:1}.ct small{color:var(--mut)}
 .ct a{padding:10px 14px;background:linear-gradient(135deg,#9af0c8,#8fe3ef);color:#2e2447;border-radius:14px;text-decoration:none;font-weight:800}
 .ct button{border:0;background:none;color:var(--mut);font-size:20px}
-#msg{color:var(--mut);font-size:14px;margin:10px 2px;min-height:22px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:2px solid var(--line);max-width:560px;margin:auto}
+.tabs button{flex:1;padding:9px;border:0;border-radius:16px;background:none;color:var(--mut);font:800 13px inherit;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs button span{font-size:22px}
+.tabs button.on{background:linear-gradient(135deg,#e6dcff,#d6f0ff);color:var(--ink)}
 .hide{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>🐾 Huella</h1><p>Reconoce animales, raza, color y tamaño</p></header>
-<nav><button id="t1" class="on">Escáner</button><button id="t2">Contactos</button></nav>
+<div class="bar"><div class="logo">🐾 Huella</div><span class="chip wait" id="chip">Cargando…</span></div>
 <main>
 <section id="p1">
-  <div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="shot" class="hide"></canvas><canvas id="view"></canvas><div class="frame"><i></i><i></i><i></i><i></i></div></div>
-  <div id="msg">Cargando modelos de visión… (la primera vez tarda unos segundos)</div>
-  <div class="row">
-    <button class="btn pink" id="auto" disabled>Escaneo automático</button>
-    <button class="btn mint" id="go" disabled>Analizar ahora</button>
+  <div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="shot" class="hide"></canvas><canvas id="view"></canvas><div class="frame"><i></i><i></i><i></i><i></i></div><div class="spin hide" id="spin"><b></b><span id="spinT">Analizando…</span></div></div>
+  <div class="load" id="load"><b id="lbar"></b></div>
+  <div id="msg">Cargando modelos de visión… (la primera vez tarda)</div>
+  <div class="ctrl">
+    <label class="rb sky"><span>🖼️</span><small>Galería</small><input id="file" type="file" accept="image/*" hidden></label>
+    <button class="rb big pink" id="auto" disabled><span>🎯</span><small>Escanear</small></button>
+    <button class="rb mint" id="go" disabled><span>📸</span><small>Capturar</small></button>
   </div>
-  <div class="row">
-    <label class="btn sky">Subir foto<input id="file" type="file" accept="image/*" hidden></label>
-    <button class="btn lil hide" id="back">Volver a la cámara</button>
-    <button class="btn sun hide" id="save">Guardar foto</button>
-    <button class="btn sun hide" id="retry">Reintentar</button>
-  </div>
+  <div class="row hide" id="after"><button class="btn lil" id="back">↩ Cámara</button><button class="btn sun" id="save">💾 Guardar</button></div>
+  <div class="row hide" id="rt"><button class="btn sun" id="retry">Reintentar</button></div>
   <div id="out"></div>
 </section>
 <section id="p2" class="hide">
-  <div class="card">
-    <h2>Agregar contacto de emergencia</h2>
+  <div class="card"><h2>Agregar contacto de emergencia</h2>
     <input id="cn" placeholder="Nombre (ej. Veterinaria Central)" autocomplete="off">
     <input id="cp" type="tel" placeholder="Teléfono (ej. +591 70000000)">
-    <button class="btn pink" id="add" style="width:100%">Guardar contacto</button>
-  </div>
+    <button class="btn pink" id="add" style="width:100%">Guardar contacto</button></div>
   <div class="card"><h2>Guardados en este teléfono</h2><div id="list"></div></div>
 </section>
 </main>
+<nav class="tabs"><button id="t1" class="on"><span>📷</span>Escáner</button><button id="t2"><span>📞</span>Contactos</button></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
@@ -97,17 +109,22 @@ input{width:100%;padding:13px;border:2px solid var(--line);border-radius:14px;ba
 <script>
 const $=id=>document.getElementById(id);
 const ANIMALS={cat:'Gato',dog:'Perro',bird:'Ave',horse:'Caballo',sheep:'Oveja',cow:'Vaca',elephant:'Elefante',bear:'Oso',zebra:'Cebra',giraffe:'Jirafa'};
-const MAX=800,SH=45,COL=['#ff7eb6','#5ec8f2','#7be0a9','#ffc94d','#b69cff','#ff9e6b'];
+const EMO={cat:'🐱',dog:'🐶',bird:'🐦',horse:'🐴',sheep:'🐑',cow:'🐮',elephant:'🐘',bear:'🐻',zebra:'🦓',giraffe:'🦒'};
+const CATN=['Atigrado (tabby)','Tigre / rayado','Persa / pelo largo','Siamés','Egipcio (Mau)'];
+const DOGS='Chihuahua|Spaniel japonés|Maltés|Pequinés|Shih Tzu|Cavalier King Charles|Papillón|Toy terrier|Rhodesian ridgeback|Galgo afgano|Basset hound|Beagle|Sabueso|Bluetick coonhound|Coonhound negro y fuego|Walker hound|Foxhound inglés|Redbone coonhound|Borzoi|Lebrel irlandés|Galgo italiano|Whippet|Podenco ibicenco|Elkhound noruego|Otterhound|Saluki|Lebrel escocés|Weimaraner|Staffordshire bull terrier|American Staffordshire terrier|Bedlington terrier|Border terrier|Kerry blue terrier|Terrier irlandés|Norfolk terrier|Norwich terrier|Yorkshire terrier|Fox terrier de pelo duro|Lakeland terrier|Sealyham terrier|Airedale terrier|Cairn terrier|Terrier australiano|Dandie Dinmont|Boston terrier|Schnauzer miniatura|Schnauzer gigante|Schnauzer estándar|Terrier escocés|Terrier tibetano|Silky terrier|Wheaten terrier|West Highland white terrier|Lhasa apso|Flat-coated retriever|Curly-coated retriever|Golden retriever|Labrador retriever|Chesapeake Bay retriever|Braco alemán|Vizsla|Setter inglés|Setter irlandés|Setter Gordon|Spaniel bretón|Clumber spaniel|Springer inglés|Springer galés|Cocker spaniel|Sussex spaniel|Spaniel de agua irlandés|Kuvasz|Schipperke|Groenendael|Malinois|Briard|Kelpie|Komondor|Antiguo pastor inglés|Pastor de Shetland|Collie|Border collie|Boyero de Flandes|Rottweiler|Pastor alemán|Dóberman|Pinscher miniatura|Gran boyero suizo|Boyero de Berna|Appenzeller|Entlebucher|Bóxer|Bullmastiff|Mastín tibetano|Bulldog francés|Gran danés|San Bernardo|Perro esquimal|Malamute de Alaska|Husky siberiano|Dálmata|Affenpinscher|Basenji|Pug|Leonberger|Terranova|Gran pirineo|Samoyedo|Pomerania|Chow chow|Keeshond|Grifón de Bruselas|Corgi Pembroke|Corgi Cardigan|Caniche toy|Caniche miniatura|Caniche estándar|Perro sin pelo mexicano'.split('|');
+const MAX=640,LIVE=416,SH=45,COL=['#ff7eb6','#5ec8f2','#7be0a9','#ffc94d','#b69cff','#ff9e6b'];
 let det,cls,busy=false,auto=false,photoMode=false,forceCpu=false;
 try{forceCpu=localStorage.getItem('huella-cpu')==='1'}catch(e){}
-
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
-/* ---------- Pestañas ---------- */
+/* ---------- Interfaz ---------- */
+function chip(t,k){const c=$('chip');c.textContent=t;c.className='chip '+k}
+function lock(v){$('go').disabled=v;$('auto').disabled=v}
+function spin(t){if(t){$('spinT').textContent=t;$('spin').classList.remove('hide')}else $('spin').classList.add('hide')}
 function tab(n){$('p1').classList.toggle('hide',n!=1);$('p2').classList.toggle('hide',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);if(n==2)stopAuto()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
 
-/* ---------- Contactos (se guardan en el teléfono) ---------- */
+/* ---------- Contactos ---------- */
 function load(){try{return JSON.parse(localStorage.getItem('huella-contactos')||'[]')}catch(e){return[]}}
 function save(a){try{localStorage.setItem('huella-contactos',JSON.stringify(a))}catch(e){alert('No se pudo guardar en este navegador.')}}
 function render(){
@@ -115,10 +132,8 @@ function render(){
   if(!a.length){l.innerHTML='<small style="color:var(--mut)">Aún no hay contactos. Agrega una veterinaria o a un familiar.</small>';return}
   a.forEach((c,i)=>{
     const d=document.createElement('div');d.className='ct';
-    const t=document.createElement('div');
-    const n=document.createElement('b');n.textContent=c.n;
-    const s=document.createElement('small');s.textContent=c.p;
-    t.append(n,document.createElement('br'),s);
+    const t=document.createElement('div'),n=document.createElement('b'),s=document.createElement('small');
+    n.textContent=c.n;s.textContent=c.p;t.append(n,document.createElement('br'),s);
     const call=document.createElement('a');call.href='tel:'+c.p.replace(/[^\d+]/g,'');call.textContent='Llamar';
     const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Eliminar');
     x.onclick=()=>{const b=load();b.splice(i,1);save(b);render()};
@@ -134,66 +149,58 @@ render();
 
 /* ---------- Cámara ---------- */
 (async()=>{
-  try{
-    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    $('vid').srcObject=s;
-  }catch(e){$('msg').textContent='No se pudo abrir la cámara. Permite el acceso o usa "Subir foto".'}
+  try{$('vid').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
+  catch(e){$('msg').textContent='No se pudo abrir la cámara. Permite el acceso o usa Galería.'}
 })();
 
-/* ---------- Modelos ---------- */
+/* ---------- Modelos (se cargan en paralelo) ---------- */
 async function loadModels(cpu){
-  const step=s=>$('msg').textContent=s;
-  $('retry').classList.add('hide');
+  const bar=v=>$('lbar').style.width=v+'%',step=s=>$('msg').textContent=s;
+  $('load').classList.remove('hide');$('rt').classList.add('hide');chip('Cargando…','wait');bar(8);lock(true);
   try{
     let ok=false;
     if(!cpu)try{ok=await tf.setBackend('webgl')}catch(e){}
     if(!ok)await tf.setBackend('cpu');
-    await tf.ready();
-    step('Cargando detector de animales… ('+tf.getBackend()+')');
-    det=await cocoSsd.load({base:cpu?'lite_mobilenet_v2':'mobilenet_v2'});
-    step('Cargando modelo de razas…');
-    cls=await mobilenet.load({version:2,alpha:1.0});
-    step('Preparando…');
-    try{const w=document.createElement('canvas');w.width=w.height=224;await det.detect(w);await cls.classify(w,1)}catch(e){}
-    step('Listo. Usa "Escaneo automático" o sube una foto. Funciona también sin internet.');
-    $('go').disabled=false;$('auto').disabled=false;
+    await tf.ready();bar(18);
+    step('Descargando modelos… (solo la primera vez)');
+    let n=0;const tick=m=>{bar(18+(++n)*32);return m};
+    const r=await Promise.all([cocoSsd.load({base:'lite_mobilenet_v2'}).then(tick),mobilenet.load({version:2,alpha:1.0}).then(tick)]);
+    det=r[0];cls=r[1];bar(90);step('Preparando…');
+    try{const w=document.createElement('canvas');w.width=w.height=224;await det.detect(w);cls.infer(w).dispose()}catch(e){}
+    bar(100);
+    const cp=tf.getBackend()==='cpu';
+    step(cp?'Listo (modo compatible).':'Listo. Escanea, captura o elige una foto.');
+    chip(cp?'Modo compatible':'Listo',cp?'cpu':'ok');
+    setTimeout(()=>$('load').classList.add('hide'),500);lock(false);
   }catch(e){
-    step('Error al cargar: '+((e&&e.message)||e)+'. Toca Reintentar.');
-    $('retry').classList.remove('hide');
+    step('Error al cargar: '+((e&&e.message)||e));chip('Error','err');$('rt').classList.remove('hide');
   }
 }
 $('retry').onclick=()=>loadModels(forceCpu);
 loadModels(forceCpu);
 
-/* ---------- Utilidades de imagen ---------- */
-function toWork(el){
-  const W=el.videoWidth||el.naturalWidth||el.width,H=el.videoHeight||el.naturalHeight||el.height;
-  const k=Math.min(1,MAX/Math.max(W,H));
+/* ---------- Imagen ---------- */
+function toWork(el,max){
+  max=max||MAX;
+  const W=el.videoWidth||el.naturalWidth||el.width,H=el.videoHeight||el.naturalHeight||el.height,k=Math.min(1,max/Math.max(W,H));
   const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
-  c.getContext('2d').drawImage(el,0,0,c.width,c.height);
-  return c;
+  c.getContext('2d').drawImage(el,0,0,c.width,c.height);return c;
 }
-function clampBox(c,b){
-  const x=Math.max(0,b[0]),y=Math.max(0,b[1]);
-  return[x,y,Math.max(1,Math.min(c.width-x,b[2])),Math.max(1,Math.min(c.height-y,b[3]))];
-}
+function clampBox(c,b){const x=Math.max(0,b[0]),y=Math.max(0,b[1]);return[x,y,Math.max(1,Math.min(c.width-x,b[2])),Math.max(1,Math.min(c.height-y,b[3]))]}
 function crop(c,b){
   const[x,y,w,h]=clampBox(c,b),t=document.createElement('canvas');
-  t.width=Math.round(w);t.height=Math.round(h);
-  t.getContext('2d').drawImage(c,x,y,w,h,0,0,t.width,t.height);return t;
+  t.width=Math.round(w);t.height=Math.round(h);t.getContext('2d').drawImage(c,x,y,w,h,0,0,t.width,t.height);return t;
 }
-function sharp(c,b){ // nitidez aproximada (varianza del laplaciano)
+function sharp(c,b){
   const n=96,t=document.createElement('canvas');t.width=t.height=n;
-  const[x,y,w,h]=clampBox(c,b),cx=t.getContext('2d');
-  cx.drawImage(c,x,y,w,h,0,0,n,n);
+  const[x,y,w,h]=clampBox(c,b),cx=t.getContext('2d');cx.drawImage(c,x,y,w,h,0,0,n,n);
   const d=cx.getImageData(0,0,n,n).data,g=new Float32Array(n*n);
   for(let i=0;i<g.length;i++)g[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
   let s=0,s2=0,m=0;
   for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i,l=4*g[k]-g[k-1]-g[k+1]-g[k-n]-g[k+n];s+=l;s2+=l*l;m++}
   return s2/m-(s/m)*(s/m);
 }
-const CATN=['Atigrado (tabby)','Tigre / rayado','Persa / pelo largo','Siamés','Egipcio (Mau)'];
-async function group(c){ // probabilidad de perro / gato según el clasificador (ImageNet)
+async function group(c){ // UNA sola pasada del clasificador: tipo + razas
   const t=cls.infer(c),s=tf.softmax(t),p=await s.data();s.dispose();t.dispose();
   let d=0,k=0;for(let i=151;i<=268;i++)d+=p[i];for(let i=281;i<=285;i++)k+=p[i];
   return{dog:d,cat:k,pet:d+k,p};
@@ -201,18 +208,22 @@ async function group(c){ // probabilidad de perro / gato según el clasificador 
 function animals(res,min){return res.filter(r=>ANIMALS[r.class]&&r.score>=min).sort((a,b)=>b.score-a.score)}
 async function detectAll(c,min){
   let list=animals(await det.detect(c,10),min);
-  if(!list.length){ // si el detector no ve nada, se mira la foto completa
+  if(!list.length){
     const g=await group(c);
     if(g.pet>=.3){const m=.03;list=[{class:g.cat>g.dog?'cat':'dog',score:Math.min(.99,g.pet),bbox:[c.width*m,c.height*m,c.width*(1-2*m),c.height*(1-2*m)],full:true}]}
   }
   return list;
 }
+function topDogs(p){
+  const a=[];let s=0;
+  for(let i=151;i<=268;i++){s+=p[i];a.push({n:DOGS[i-151],p:p[i]})}
+  s=s||1;return a.sort((x,y)=>y.p-x.p).slice(0,3).map(x=>({n:x.n,p:x.p/s}));
+}
 
 /* ---------- Colores ---------- */
 function nameColor(r,g,b){
   r/=255;g/=255;b/=255;
-  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
-  const s=d===0?0:d/(1-Math.abs(2*l-1));
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,s=d===0?0:d/(1-Math.abs(2*l-1));
   let h=0;
   if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}
   if(l<.15)return['Negro','#111'];
@@ -228,15 +239,10 @@ function nameColor(r,g,b){
 }
 function colors(c){
   const t=document.createElement('canvas');t.width=t.height=24;
-  const x=t.getContext('2d');
-  x.drawImage(c,c.width*.2,c.height*.2,c.width*.6,c.height*.6,0,0,24,24);
+  const x=t.getContext('2d');x.drawImage(c,c.width*.2,c.height*.2,c.width*.6,c.height*.6,0,0,24,24);
   const px=x.getImageData(0,0,24,24).data,m={};
   for(let i=0;i<px.length;i+=4){const[n,h]=nameColor(px[i],px[i+1],px[i+2]);(m[n]=m[n]||{h,k:0}).k++}
   return Object.entries(m).sort((a,b)=>b[1].k-a[1].k).slice(0,3).map(([n,v])=>({n,h:v.h,p:Math.round(v.k/576*100)}));
-}
-function sizeText(f){
-  const t=f<.12?'Pequeño':f<.4?'Mediano':'Grande';
-  return t+' en la imagen ('+Math.round(f*100)+'% del encuadre). Es relativo a la distancia, no un peso real.';
 }
 
 /* ---------- Foto en pantalla ---------- */
@@ -250,79 +256,75 @@ function drawBox(cx,b,n,W){
 }
 function showPhoto(c){
   const s=$('shot');s.width=c.width;s.height=c.height;s.getContext('2d').drawImage(c,0,0);
-  s.classList.remove('hide');$('vid').style.visibility='hidden';
-  clearView();photoMode=true;$('back').classList.remove('hide');$('save').classList.remove('hide');
+  s.classList.remove('hide');$('vid').style.visibility='hidden';clearView();photoMode=true;$('after').classList.remove('hide');
 }
 function clearView(){const v=$('view');v.getContext('2d').clearRect(0,0,v.width,v.height)}
 function backToCam(){
   stopAuto();photoMode=false;$('shot').classList.add('hide');$('vid').style.visibility='visible';
-  clearView();$('out').innerHTML='';$('back').classList.add('hide');$('save').classList.add('hide');
-  $('msg').textContent='Cámara lista.';
+  clearView();$('out').innerHTML='';$('after').classList.add('hide');spin();$('msg').textContent='Cámara lista.';
 }
 $('back').onclick=backToCam;
-$('save').onclick=()=>$('shot').toBlob(b=>{
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='animal-'+Date.now()+'.png';a.click();
-});
+$('save').onclick=()=>$('shot').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='animal-'+Date.now()+'.png';a.click()});
 
-/* ---------- Análisis completo de una foto ya mostrada ---------- */
+/* ---------- Análisis ---------- */
 async function analyze(c,retried){
-  if(busy)return;busy=true;$('go').disabled=true;$('auto').disabled=true;
-  $('msg').textContent='Analizando…';$('out').innerHTML='';
+  if(busy)return;busy=true;lock(true);spin('Analizando…');$('out').innerHTML='';
   try{
     const list=(await detectAll(c,.3)).slice(0,6);
     if(!list.length){
-      if(!retried&&tf.getBackend()!=='cpu'){ // la GPU del celular puede calcular mal: se prueba en modo compatible
-        busy=false;$('msg').textContent='No vi nada: probando en modo compatible (puede tardar un poco)…';
+      if(!retried&&tf.getBackend()!=='cpu'){
+        busy=false;spin('Probando en modo compatible…');
         await loadModels(true);return analyze(c,true);
       }
-      let dbg='';try{dbg=(await cls.classify(c,3)).map(x=>x.className.split(',')[0]+' '+Math.round(x.probability*100)+'%').join(', ')}catch(e){}
+      let dbg='';try{const g=await group(c);dbg='perro '+Math.round(g.dog*100)+'%, gato '+Math.round(g.cat*100)+'%'}catch(e){}
       $('out').innerHTML='<div class="card"><h2>Sin resultado</h2>No veo ningún animal. Acércate, mejora la luz y que se vea el cuerpo completo.<div class="sub" style="margin-top:8px">Diagnóstico: motor '+tf.getBackend()+'. El clasificador ve: '+dbg+'</div></div>';
-      $('msg').textContent='Sin animales detectados.';return
+      $('msg').textContent='Sin animales detectados.';return;
     }
     if(retried&&!forceCpu){forceCpu=true;try{localStorage.setItem('huella-cpu','1')}catch(e){}}
     const sx=$('shot').getContext('2d');
     list.forEach((r,i)=>drawBox(sx,r.bbox,i+1,c.width));
-    let h=forceCpu?'<div class="warn">Modo compatible activado: tu celular no procesaba bien con la GPU. Es más lento pero más exacto.</div>':'';
-    h+='<div class="sub" style="margin:4px 0">'+list.length+' animal'+(list.length>1?'es detectados':' detectado')+'</div>';
+    let h='';
     for(let i=0;i<list.length;i++){
+      spin('Animal '+(i+1)+' de '+list.length+'…');await tf.nextFrame();
       const r=list[i],b=r.bbox,cr=crop(c,b),g=await group(cr);
       let kind=r.class,conf=r.score;
       if(g.pet>=.25){kind=g.cat>g.dog?'cat':'dog';conf=g.pet}
-      const cols=colors(cr),sh=sharp(c,b);
-      let items;
-      if(kind==='cat'){const s=Array.from(g.p.slice(281,286)),sum=s.reduce((a,v)=>a+v,0)||1;items=s.map((v,j)=>({n:CATN[j],p:v/sum})).sort((a,b)=>b.p-a.p).slice(0,3)}
-      else items=(await cls.classify(cr,6)).filter(t=>!/cat|tabby/i.test(t.className)).slice(0,3).map(t=>({n:t.className.split(',')[0],p:t.probability}));
-      h+='<div class="card" style="border-left:8px solid '+COL[i%COL.length]+'"><h2>Animal '+(i+1)+'</h2><div class="big">'+ANIMALS[kind]+'</div><div class="sub">Seguridad: '+Math.round(conf*100)+'%</div>';
+      const cols=colors(cr),sh=sharp(c,b),f=b[2]*b[3]/(c.width*c.height),si=f<.12?0:f<.4?1:2;
+      h+='<div class="card" style="--c:'+COL[i%COL.length]+'"><div class="hd"><div class="emo">'+(EMO[kind]||'🐾')+'</div><div><div class="big">'+ANIMALS[kind]+'</div><div class="sub">Animal '+(i+1)+' de '+list.length+'</div></div><div class="conf">'+Math.round(conf*100)+'%</div></div>';
       if(sh<SH)h+='<div class="warn">Foto borrosa en este animal: la raza puede fallar. Toma otra con más luz y quieto.</div>';
-      h+='<div class="sec">'+(kind==='cat'?'Aspecto del gato (aproximado)':kind==='dog'?'Raza (se parece a)':'Parecido a')+'</div>';
-      items.forEach(t=>{const p=Math.round(t.p*100);h+='<div>'+t.n+' — '+p+'%</div><div class="bar"><b style="width:'+p+'%"></b></div>'});
-      if(kind==='cat')h+='<div class="sub">El modelo solo distingue pocos tipos de gato; no es una raza confirmada.</div>';
+      if(kind==='cat'||kind==='dog'){
+        let items;
+        if(kind==='cat'){const s=Array.from(g.p.slice(281,286)),sum=s.reduce((a,v)=>a+v,0)||1;items=s.map((v,j)=>({n:CATN[j],p:v/sum})).sort((a,b)=>b.p-a.p).slice(0,3)}
+        else items=topDogs(g.p);
+        h+='<div class="sec">'+(kind==='cat'?'Aspecto del gato':'Se parece a')+'</div>';
+        items.forEach(t=>{const p=Math.round(t.p*100);h+='<div>'+t.n+' <b>'+p+'%</b></div><div class="bar2"><b style="width:'+p+'%"></b></div>'});
+        h+='<div class="sub">'+(kind==='cat'?'El modelo distingue pocos tipos de gato; no es una raza confirmada.':'Estimación: los mestizos pueden no coincidir con ninguna raza.')+'</div>';
+      }
       h+='<div class="sec">Colores</div><div class="dots">';
       cols.forEach(k=>h+='<span class="dot"><i style="background:'+k.h+'"></i>'+k.n+' '+k.p+'%</span>');
-      h+='</div><div class="sec">Tamaño</div><div>'+sizeText(b[2]*b[3]/(c.width*c.height))+'</div></div>';
+      h+='</div><div class="sec">Tamaño en la imagen</div><div class="size">'+['Pequeño','Mediano','Grande'].map((t,j)=>'<span'+(j===si?' class="on"':'')+'>'+t+'</span>').join('')+'</div><div class="sub" style="margin-top:6px">Ocupa el '+Math.round(f*100)+'% del encuadre; depende de la distancia.</div></div>';
     }
-    h+='<div class="sub">La raza es una estimación; los mestizos pueden no coincidir.</div>';
-    $('out').innerHTML=h;$('msg').textContent='Listo. Puedes guardar la foto o volver a la cámara.';
+    $('out').innerHTML=h;$('msg').textContent=list.length+(list.length>1?' animales detectados.':' animal detectado.');
   }catch(e){$('msg').textContent='Error al analizar: '+((e&&e.message)||e)}
-  finally{busy=false;$('go').disabled=false;$('auto').disabled=false}
+  finally{busy=false;lock(false);spin()}
 }
 
-/* ---------- Escaneo automático: toma la mejor foto sola ---------- */
-let prev=null,stable=0,best=null,t0=0;
-function stopAuto(){auto=false;$('auto').classList.remove('on');$('stage').classList.remove('scan');$('auto').textContent='Escaneo automático';clearView()}
+/* ---------- Escaneo automático ---------- */
+let prev=null,stable=0,best=0,t0=0;
+function stopAuto(){auto=false;$('auto').classList.remove('on');$('auto').innerHTML='<span>🎯</span><small>Escanear</small>';$('stage').classList.remove('scan');clearView()}
 function startAuto(){
   if(!$('vid').videoWidth){$('msg').textContent='La cámara no está lista.';return}
-  backToCam();auto=true;prev=null;stable=0;best=null;t0=Date.now();
-  $('auto').classList.add('on');$('stage').classList.add('scan');$('auto').textContent='Detener escaneo';
+  backToCam();auto=true;prev=null;stable=0;best=0;t0=Date.now();
+  $('auto').classList.add('on');$('auto').innerHTML='<span>⏹</span><small>Detener</small>';$('stage').classList.add('scan');
   $('msg').textContent='Buscando un animal… apunta y mantén quieto.';loop();
 }
 $('auto').onclick=()=>auto?stopAuto():startAuto();
-async function capture(c){stopAuto();showPhoto(c);$('msg').textContent='¡Foto tomada automáticamente!';await analyze(c)}
+async function capture(){stopAuto();const c=toWork($('vid'));showPhoto(c);$('msg').textContent='¡Foto tomada automáticamente!';await analyze(c)}
 async function loop(){
   if(!auto)return;
   if(!busy){
     try{
-      const c=toWork($('vid')),v=$('view');v.width=c.width;v.height=c.height;
+      const c=toWork($('vid'),LIVE),v=$('view');v.width=c.width;v.height=c.height;
       const vx=v.getContext('2d');vx.clearRect(0,0,v.width,v.height);
       const list=await detectAll(c,.4);
       list.slice(0,6).forEach((r,i)=>drawBox(vx,r.bbox,i+1,c.width));
@@ -334,26 +336,24 @@ async function loop(){
         const frac=b[2]*b[3]/(W*H),sh=sharp(c,b);
         const still=prev&&Math.abs(b[0]-prev[0])<W*.05&&Math.abs(b[1]-prev[1])<H*.05&&Math.abs(b[2]-prev[2])<W*.08;
         prev=b;stable=still?stable+1:0;
-        const q=r.score*Math.min(1,sh/SH)*(inside?1:.6)*(frac>.08?1:.6);
-        if(!best||q>best.q)best={q,c};
+        best=Math.max(best,r.score*Math.min(1,sh/SH)*(inside?1:.6)*(frac>.08?1:.6));
         let hint='Mantén quieto…';
         if(!inside)hint='Encuadra el animal completo.';
         else if(frac<.08)hint='Acércate un poco.';
         else if(sh<SH)hint='Imagen borrosa: espera que enfoque o mejora la luz.';
         $('msg').textContent=hint;
-        if(r.score>=.5&&inside&&frac>=.08&&sh>=SH&&stable>=2){await capture(c);return}
-        if(Date.now()-t0>15000&&best&&best.q>.25){await capture(best.c);return}
+        if(r.score>=.5&&inside&&frac>=.08&&sh>=SH&&stable>=2){await capture();return}
+        if(Date.now()-t0>15000&&best>.25){await capture();return}
       }
     }catch(e){}
   }
-  setTimeout(loop,250);
+  setTimeout(loop,150);
 }
 
-/* ---------- Analizar ahora y subir foto ---------- */
+/* ---------- Capturar y Galería ---------- */
 $('go').onclick=async()=>{
-  if(!$('vid').videoWidth){$('msg').textContent='La cámara no está lista. Usa "Subir foto".';return}
-  const wasAuto=auto;stopAuto();
-  if(photoMode)backToCam();
+  if(!$('vid').videoWidth){$('msg').textContent='La cámara no está lista. Usa Galería.';return}
+  stopAuto();if(photoMode)backToCam();
   const c=toWork($('vid'));showPhoto(c);await analyze(c);
 };
 $('file').onchange=e=>{

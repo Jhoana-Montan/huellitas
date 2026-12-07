@@ -42,6 +42,7 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;ba
 .ct button{border:0;background:none;color:var(--mut);font-size:20px}
 #msg{color:var(--mut);font-size:14px;margin:8px 0}
 .hide{display:none}
+.btn:disabled{opacity:.4}
 </style>
 </head>
 <body>
@@ -53,6 +54,7 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;ba
   <div id="msg">Cargando modelos de visión… (la primera vez tarda unos segundos)</div>
   <div class="row">
     <button class="btn" id="go" disabled>Analizar</button>
+    <button class="btn alt hide" id="retry">Reintentar</button>
     <label class="btn alt">Subir foto<input id="file" type="file" accept="image/*" hidden></label>
   </div>
   <div id="out"></div>
@@ -116,14 +118,27 @@ async function cam(){
 cam();
 
 /* ---------- Modelos ---------- */
-(async()=>{
+async function loadModels(){
+  const step=s=>$('msg').textContent=s;
+  $('retry').classList.add('hide');$('go').disabled=true;
   try{
+    let ok=false;
+    try{ok=await tf.setBackend('webgl')}catch(e){}
+    if(!ok)await tf.setBackend('cpu');
+    await tf.ready();
+    step('Cargando detector de animales… ('+tf.getBackend()+')');
     det=await cocoSsd.load({base:'lite_mobilenet_v2'});
+    step('Cargando modelo de razas…');
     cls=await mobilenet.load({version:2,alpha:1.0});
-    $('msg').textContent='Listo. Ya funciona también sin internet. Apunta a un animal y pulsa Analizar.';
+    step('Listo. Ya funciona también sin internet. Apunta a un animal y pulsa Analizar.');
     $('go').disabled=false;
-  }catch(e){$('msg').textContent='No se pudieron cargar los modelos. Revisa tu conexión e inténtalo de nuevo.'}
-})();
+  }catch(e){
+    step('Error al cargar: '+((e&&e.message)||e)+'. Toca Reintentar.');
+    $('retry').classList.remove('hide');
+  }
+}
+$('retry').onclick=loadModels;
+loadModels();
 
 /* ---------- Colores ---------- */
 function nameColor(r,g,b){

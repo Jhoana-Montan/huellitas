@@ -21,28 +21,32 @@ nav button{flex:1;padding:10px;border:1px solid var(--line);background:var(--car
 nav button.on{background:var(--ink);color:var(--bg)}
 main{padding:0 18px 30px;max-width:560px;margin:auto}
 .stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4}
-video,canvas#view{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-canvas#view{pointer-events:none}
-.row{display:flex;gap:8px;margin:12px 0}
-.btn{flex:1;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#1b1206;font:600 16px system-ui;text-align:center}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage canvas#view{pointer-events:none}
+.row{display:flex;gap:8px;margin:10px 0}
+.btn{flex:1;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#1b1206;font:600 15px system-ui;text-align:center}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.on{background:#c0392b;color:#fff}
+.btn:disabled{opacity:.4}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
 .card h2{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:600}
-.big{font:700 24px Georgia,serif}
+.big{font:700 22px Georgia,serif}
+.sub{color:var(--mut);font-size:13px}
+.warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
 .dots{display:flex;gap:8px;flex-wrap:wrap}
 .dot{display:flex;align-items:center;gap:6px;font-size:14px}
 .dot i{width:18px;height:18px;border-radius:50%;border:1px solid var(--line)}
 .bar{height:6px;background:var(--line);border-radius:3px;margin:3px 0 8px}
 .bar b{display:block;height:100%;background:var(--acc);border-radius:3px}
+.sec{font-weight:600;margin:10px 0 4px;font-size:14px;color:var(--mut)}
 input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;margin-bottom:8px}
 .ct{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .ct:first-of-type{border-top:0}
 .ct div{flex:1}.ct small{color:var(--mut)}
 .ct a{padding:10px 14px;background:var(--acc);color:#1b1206;border-radius:10px;text-decoration:none;font-weight:600}
 .ct button{border:0;background:none;color:var(--mut);font-size:20px}
-#msg{color:var(--mut);font-size:14px;margin:8px 0}
-.hide{display:none}
-.btn:disabled{opacity:.4}
+#msg{color:var(--mut);font-size:14px;margin:8px 0;min-height:22px}
+.hide{display:none!important}
 </style>
 </head>
 <body>
@@ -50,12 +54,17 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;ba
 <nav><button id="t1" class="on">Escáner</button><button id="t2">Contactos</button></nav>
 <main>
 <section id="p1">
-  <div class="stage"><video id="vid" playsinline muted autoplay></video><canvas id="view"></canvas></div>
+  <div class="stage"><video id="vid" playsinline muted autoplay></video><canvas id="shot" class="hide"></canvas><canvas id="view"></canvas></div>
   <div id="msg">Cargando modelos de visión… (la primera vez tarda unos segundos)</div>
   <div class="row">
-    <button class="btn" id="go" disabled>Analizar</button>
-    <button class="btn alt hide" id="retry">Reintentar</button>
+    <button class="btn" id="auto" disabled>Escaneo automático</button>
+    <button class="btn alt" id="go" disabled>Analizar ahora</button>
+  </div>
+  <div class="row">
     <label class="btn alt">Subir foto<input id="file" type="file" accept="image/*" hidden></label>
+    <button class="btn alt hide" id="back">Volver a la cámara</button>
+    <button class="btn alt hide" id="save">Guardar foto</button>
+    <button class="btn alt hide" id="retry">Reintentar</button>
   </div>
   <div id="out"></div>
 </section>
@@ -76,11 +85,13 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;ba
 <script>
 const $=id=>document.getElementById(id);
 const ANIMALS={cat:'Gato',dog:'Perro',bird:'Ave',horse:'Caballo',sheep:'Oveja',cow:'Vaca',elephant:'Elefante',bear:'Oso',zebra:'Cebra',giraffe:'Jirafa'};
-let det,cls,source=$('vid'),busy=false;
+const MAX=800,SH=45;
+let det,cls,busy=false,auto=false,photoMode=false;
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
 /* ---------- Pestañas ---------- */
-function tab(n){$('p1').classList.toggle('hide',n!=1);$('p2').classList.toggle('hide',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2)}
+function tab(n){$('p1').classList.toggle('hide',n!=1);$('p2').classList.toggle('hide',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);if(n==2)stopAuto()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
 
 /* ---------- Contactos (se guardan en el teléfono) ---------- */
@@ -109,18 +120,17 @@ $('add').onclick=()=>{
 render();
 
 /* ---------- Cámara ---------- */
-async function cam(){
+(async()=>{
   try{
     const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
     $('vid').srcObject=s;
   }catch(e){$('msg').textContent='No se pudo abrir la cámara. Permite el acceso o usa "Subir foto".'}
-}
-cam();
+})();
 
 /* ---------- Modelos ---------- */
 async function loadModels(){
   const step=s=>$('msg').textContent=s;
-  $('retry').classList.add('hide');$('go').disabled=true;
+  $('retry').classList.add('hide');
   try{
     let ok=false;
     try{ok=await tf.setBackend('webgl')}catch(e){}
@@ -130,8 +140,10 @@ async function loadModels(){
     det=await cocoSsd.load({base:'lite_mobilenet_v2'});
     step('Cargando modelo de razas…');
     cls=await mobilenet.load({version:2,alpha:1.0});
-    step('Listo. Ya funciona también sin internet. Apunta a un animal y pulsa Analizar.');
-    $('go').disabled=false;
+    step('Preparando…');
+    try{const w=document.createElement('canvas');w.width=w.height=224;await det.detect(w);await cls.classify(w,1)}catch(e){}
+    step('Listo. Usa "Escaneo automático" o sube una foto. Funciona también sin internet.');
+    $('go').disabled=false;$('auto').disabled=false;
   }catch(e){
     step('Error al cargar: '+((e&&e.message)||e)+'. Toca Reintentar.');
     $('retry').classList.remove('hide');
@@ -139,6 +151,35 @@ async function loadModels(){
 }
 $('retry').onclick=loadModels;
 loadModels();
+
+/* ---------- Utilidades de imagen ---------- */
+function toWork(el){
+  const W=el.videoWidth||el.naturalWidth||el.width,H=el.videoHeight||el.naturalHeight||el.height;
+  const k=Math.min(1,MAX/Math.max(W,H));
+  const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+  c.getContext('2d').drawImage(el,0,0,c.width,c.height);
+  return c;
+}
+function clampBox(c,b){
+  const x=Math.max(0,b[0]),y=Math.max(0,b[1]);
+  return[x,y,Math.max(1,Math.min(c.width-x,b[2])),Math.max(1,Math.min(c.height-y,b[3]))];
+}
+function crop(c,b){
+  const[x,y,w,h]=clampBox(c,b),t=document.createElement('canvas');
+  t.width=Math.round(w);t.height=Math.round(h);
+  t.getContext('2d').drawImage(c,x,y,w,h,0,0,t.width,t.height);return t;
+}
+function sharp(c,b){ // nitidez aproximada (varianza del laplaciano)
+  const n=96,t=document.createElement('canvas');t.width=t.height=n;
+  const[x,y,w,h]=clampBox(c,b),cx=t.getContext('2d');
+  cx.drawImage(c,x,y,w,h,0,0,n,n);
+  const d=cx.getImageData(0,0,n,n).data,g=new Float32Array(n*n);
+  for(let i=0;i<g.length;i++)g[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  let s=0,s2=0,m=0;
+  for(let j=1;j<n-1;j++)for(let i=1;i<n-1;i++){const k=j*n+i,l=4*g[k]-g[k-1]-g[k+1]-g[k-n]-g[k+n];s+=l;s2+=l*l;m++}
+  return s2/m-(s/m)*(s/m);
+}
+function animals(res,min){return res.filter(r=>ANIMALS[r.class]&&r.score>=min).sort((a,b)=>b.score-a.score)}
 
 /* ---------- Colores ---------- */
 function nameColor(r,g,b){
@@ -166,44 +207,116 @@ function colors(c){
   for(let i=0;i<px.length;i+=4){const[n,h]=nameColor(px[i],px[i+1],px[i+2]);(m[n]=m[n]||{h,k:0}).k++}
   return Object.entries(m).sort((a,b)=>b[1].k-a[1].k).slice(0,3).map(([n,v])=>({n,h:v.h,p:Math.round(v.k/576*100)}));
 }
+function sizeText(f){
+  const t=f<.12?'Pequeño':f<.4?'Mediano':'Grande';
+  return t+' en la imagen ('+Math.round(f*100)+'% del encuadre). Es relativo a la distancia, no un peso real.';
+}
 
-/* ---------- Análisis ---------- */
-function size(frac,cls){
-  const f=Math.round(frac*100);
-  const t=frac<.12?'Pequeño':frac<.4?'Mediano':'Grande';
-  return t+' en la imagen ('+f+'% del encuadre). Es relativo a la distancia, no un peso real.';
+/* ---------- Foto en pantalla ---------- */
+function drawBox(cx,b,n,W){
+  cx.strokeStyle='#e8912d';cx.lineWidth=Math.max(3,W/150);cx.strokeRect(b[0],b[1],b[2],b[3]);
+  const s=Math.max(22,W/22);cx.fillStyle='#e8912d';cx.fillRect(b[0],b[1],s,s);
+  cx.fillStyle='#1b1206';cx.font='bold '+Math.round(s*.75)+'px system-ui';cx.textBaseline='middle';cx.textAlign='center';
+  cx.fillText(n,b[0]+s/2,b[1]+s/2+1);
 }
-async function analyze(el){
-  if(busy||!det)return;busy=true;$('go').disabled=true;$('msg').textContent='Analizando…';
+function showPhoto(c){
+  const s=$('shot');s.width=c.width;s.height=c.height;s.getContext('2d').drawImage(c,0,0);
+  s.classList.remove('hide');$('vid').style.visibility='hidden';
+  clearView();photoMode=true;$('back').classList.remove('hide');$('save').classList.remove('hide');
+}
+function clearView(){const v=$('view');v.getContext('2d').clearRect(0,0,v.width,v.height)}
+function backToCam(){
+  stopAuto();photoMode=false;$('shot').classList.add('hide');$('vid').style.visibility='visible';
+  clearView();$('out').innerHTML='';$('back').classList.add('hide');$('save').classList.add('hide');
+  $('msg').textContent='Cámara lista.';
+}
+$('back').onclick=backToCam;
+$('save').onclick=()=>$('shot').toBlob(b=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='animal-'+Date.now()+'.png';a.click();
+});
+
+/* ---------- Análisis completo de una foto ya mostrada ---------- */
+async function analyze(c){
+  if(busy)return;busy=true;$('go').disabled=true;$('auto').disabled=true;
+  $('msg').textContent='Analizando…';$('out').innerHTML='';
   try{
-    const W=el.videoWidth||el.naturalWidth,H=el.videoHeight||el.naturalHeight;
-    const full=document.createElement('canvas');full.width=W;full.height=H;full.getContext('2d').drawImage(el,0,0,W,H);
-    const res=(await det.detect(full)).filter(r=>ANIMALS[r.class]);
-    const v=$('view');v.width=W;v.height=H;const vx=v.getContext('2d');vx.clearRect(0,0,W,H);
-    if(!res.length){$('out').innerHTML='<div class="card"><h2>Sin resultado</h2>No veo ningún animal. Acércate, mejora la luz y que se vea el cuerpo completo.</div>';return}
-    res.sort((a,b)=>b.score-a.score);
-    const r=res[0],[bx,by,bw,bh]=r.bbox;
-    vx.strokeStyle='#e8912d';vx.lineWidth=Math.max(3,W/150);vx.strokeRect(bx,by,bw,bh);
-    const crop=document.createElement('canvas');crop.width=Math.max(1,bw|0);crop.height=Math.max(1,bh|0);
-    crop.getContext('2d').drawImage(full,Math.max(0,bx),Math.max(0,by),bw,bh,0,0,crop.width,crop.height);
-    const top=await cls.classify(crop,3);
-    const cols=colors(crop);
-    const isPet=r.class==='dog'||r.class==='cat';
-    let h='<div class="card"><h2>Tipo de animal</h2><div class="big">'+ANIMALS[r.class]+'</div><small style="color:var(--mut)">Seguridad: '+Math.round(r.score*100)+'%'+(res.length>1?' · '+res.length+' animales detectados (se analiza el más claro)':'')+'</small></div>';
-    h+='<div class="card"><h2>'+(isPet?'Raza (posibles)':'Parecido a')+'</h2>';
-    top.forEach(t=>{const p=Math.round(t.probability*100);h+='<div>'+t.className.split(',')[0]+' — '+p+'%</div><div class="bar"><b style="width:'+p+'%"></b></div>'});
-    h+='<small style="color:var(--mut)">Estimación del modelo. Los mestizos pueden no coincidir.</small></div>';
-    h+='<div class="card"><h2>Colores</h2><div class="dots">';
-    cols.forEach(c=>h+='<span class="dot"><i style="background:'+c.h+'"></i>'+c.n+' '+c.p+'%</span>');
-    h+='</div></div><div class="card"><h2>Tamaño</h2>'+size(bw*bh/(W*H))+'</div>';
-    $('out').innerHTML=h;$('msg').textContent='Listo.';
-  }catch(e){$('msg').textContent='Ocurrió un error al analizar. Inténtalo otra vez.'}
-  finally{busy=false;$('go').disabled=false}
+    const list=animals(await det.detect(c),.4).slice(0,6);
+    if(!list.length){$('out').innerHTML='<div class="card"><h2>Sin resultado</h2>No veo ningún animal. Acércate, mejora la luz y que se vea el cuerpo completo.</div>';$('msg').textContent='Sin animales detectados.';return}
+    const sx=$('shot').getContext('2d');
+    list.forEach((r,i)=>drawBox(sx,r.bbox,i+1,c.width));
+    let h='<div class="sub" style="margin:4px 0">'+list.length+' animal'+(list.length>1?'es detectados':' detectado')+'</div>';
+    for(let i=0;i<list.length;i++){
+      const r=list[i],b=r.bbox,cr=crop(c,b),pet=r.class==='dog'||r.class==='cat';
+      const top=await cls.classify(cr,3),cols=colors(cr),sh=sharp(c,b);
+      h+='<div class="card"><h2>Animal '+(i+1)+'</h2><div class="big">'+ANIMALS[r.class]+'</div><div class="sub">Seguridad: '+Math.round(r.score*100)+'%</div>';
+      if(sh<SH)h+='<div class="warn">Foto borrosa en este animal: la raza puede fallar. Toma otra con más luz y quieto.</div>';
+      h+='<div class="sec">'+(pet?'Raza (posibles)':'Parecido a')+'</div>';
+      top.forEach(t=>{const p=Math.round(t.probability*100);h+='<div>'+t.className.split(',')[0]+' — '+p+'%</div><div class="bar"><b style="width:'+p+'%"></b></div>'});
+      h+='<div class="sec">Colores</div><div class="dots">';
+      cols.forEach(k=>h+='<span class="dot"><i style="background:'+k.h+'"></i>'+k.n+' '+k.p+'%</span>');
+      h+='</div><div class="sec">Tamaño</div><div>'+sizeText(b[2]*b[3]/(c.width*c.height))+'</div></div>';
+    }
+    h+='<div class="sub">La raza es una estimación; los mestizos pueden no coincidir.</div>';
+    $('out').innerHTML=h;$('msg').textContent='Listo. Puedes guardar la foto o volver a la cámara.';
+  }catch(e){$('msg').textContent='Error al analizar: '+((e&&e.message)||e)}
+  finally{busy=false;$('go').disabled=false;$('auto').disabled=false}
 }
-$('go').onclick=()=>{source=$('vid');$('view').getContext('2d').clearRect(0,0,9999,9999);analyze($('vid'))};
+
+/* ---------- Escaneo automático: toma la mejor foto sola ---------- */
+let prev=null,stable=0,best=null,t0=0;
+function stopAuto(){auto=false;$('auto').classList.remove('on');$('auto').textContent='Escaneo automático';clearView()}
+function startAuto(){
+  if(!$('vid').videoWidth){$('msg').textContent='La cámara no está lista.';return}
+  backToCam();auto=true;prev=null;stable=0;best=null;t0=Date.now();
+  $('auto').classList.add('on');$('auto').textContent='Detener escaneo';
+  $('msg').textContent='Buscando un animal… apunta y mantén quieto.';loop();
+}
+$('auto').onclick=()=>auto?stopAuto():startAuto();
+async function capture(c){stopAuto();showPhoto(c);$('msg').textContent='¡Foto tomada automáticamente!';await analyze(c)}
+async function loop(){
+  if(!auto)return;
+  if(!busy){
+    try{
+      const c=toWork($('vid')),v=$('view');v.width=c.width;v.height=c.height;
+      const vx=v.getContext('2d');vx.clearRect(0,0,v.width,v.height);
+      const list=animals(await det.detect(c),.45);
+      list.slice(0,6).forEach((r,i)=>drawBox(vx,r.bbox,i+1,c.width));
+      if(!auto)return;
+      if(!list.length){stable=0;prev=null;$('msg').textContent='Buscando un animal…'}
+      else{
+        const r=list[0],b=r.bbox,W=c.width,H=c.height,m=.02;
+        const inside=b[0]>W*m&&b[1]>H*m&&b[0]+b[2]<W*(1-m)&&b[1]+b[3]<H*(1-m);
+        const frac=b[2]*b[3]/(W*H),sh=sharp(c,b);
+        const still=prev&&Math.abs(b[0]-prev[0])<W*.05&&Math.abs(b[1]-prev[1])<H*.05&&Math.abs(b[2]-prev[2])<W*.08;
+        prev=b;stable=still?stable+1:0;
+        const q=r.score*Math.min(1,sh/SH)*(inside?1:.6)*(frac>.08?1:.6);
+        if(!best||q>best.q)best={q,c};
+        let hint='Mantén quieto…';
+        if(!inside)hint='Encuadra el animal completo.';
+        else if(frac<.08)hint='Acércate un poco.';
+        else if(sh<SH)hint='Imagen borrosa: espera que enfoque o mejora la luz.';
+        $('msg').textContent=hint;
+        if(r.score>=.6&&inside&&frac>=.08&&sh>=SH&&stable>=2){await capture(c);return}
+        if(Date.now()-t0>15000&&best&&best.q>.25){await capture(best.c);return}
+      }
+    }catch(e){}
+  }
+  setTimeout(loop,250);
+}
+
+/* ---------- Analizar ahora y subir foto ---------- */
+$('go').onclick=async()=>{
+  if(!$('vid').videoWidth){$('msg').textContent='La cámara no está lista. Usa "Subir foto".';return}
+  const wasAuto=auto;stopAuto();
+  if(photoMode)backToCam();
+  const c=toWork($('vid'));showPhoto(c);await analyze(c);
+};
 $('file').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const img=new Image();img.onload=()=>analyze(img);img.src=URL.createObjectURL(f);
+  const f=e.target.files[0];if(!f)return;stopAuto();
+  const img=new Image();
+  img.onload=async()=>{const c=toWork(img);URL.revokeObjectURL(img.src);showPhoto(c);await analyze(c)};
+  img.onerror=()=>{$('msg').textContent='No se pudo leer esa imagen.'};
+  img.src=URL.createObjectURL(f);e.target.value='';
 };
 </script>
 </body>

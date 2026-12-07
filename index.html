@@ -98,7 +98,8 @@ input{width:100%;padding:13px;border:2px solid var(--line);border-radius:14px;ba
 const $=id=>document.getElementById(id);
 const ANIMALS={cat:'Gato',dog:'Perro',bird:'Ave',horse:'Caballo',sheep:'Oveja',cow:'Vaca',elephant:'Elefante',bear:'Oso',zebra:'Cebra',giraffe:'Jirafa'};
 const MAX=800,SH=45,COL=['#ff7eb6','#5ec8f2','#7be0a9','#ffc94d','#b69cff','#ff9e6b'];
-let det,cls,busy=false,auto=false,photoMode=false;
+let det,cls,busy=false,auto=false,photoMode=false,forceCpu=false;
+try{forceCpu=localStorage.getItem('huella-cpu')==='1'}catch(e){}
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
@@ -140,16 +141,16 @@ render();
 })();
 
 /* ---------- Modelos ---------- */
-async function loadModels(){
+async function loadModels(cpu){
   const step=s=>$('msg').textContent=s;
   $('retry').classList.add('hide');
   try{
     let ok=false;
-    try{ok=await tf.setBackend('webgl')}catch(e){}
+    if(!cpu)try{ok=await tf.setBackend('webgl')}catch(e){}
     if(!ok)await tf.setBackend('cpu');
     await tf.ready();
     step('Cargando detector de animales… ('+tf.getBackend()+')');
-    det=await cocoSsd.load({base:'mobilenet_v2'});
+    det=await cocoSsd.load({base:cpu?'lite_mobilenet_v2':'mobilenet_v2'});
     step('Cargando modelo de razas…');
     cls=await mobilenet.load({version:2,alpha:1.0});
     step('Preparando…');
@@ -161,8 +162,8 @@ async function loadModels(){
     $('retry').classList.remove('hide');
   }
 }
-$('retry').onclick=loadModels;
-loadModels();
+$('retry').onclick=()=>loadModels(forceCpu);
+loadModels(forceCpu);
 
 /* ---------- Utilidades de imagen ---------- */
 function toWork(el){
@@ -264,15 +265,25 @@ $('save').onclick=()=>$('shot').toBlob(b=>{
 });
 
 /* ---------- Análisis completo de una foto ya mostrada ---------- */
-async function analyze(c){
+async function analyze(c,retried){
   if(busy)return;busy=true;$('go').disabled=true;$('auto').disabled=true;
   $('msg').textContent='Analizando…';$('out').innerHTML='';
   try{
     const list=(await detectAll(c,.3)).slice(0,6);
-    if(!list.length){$('out').innerHTML='<div class="card"><h2>Sin resultado</h2>No veo ningún animal. Acércate, mejora la luz y que se vea el cuerpo completo.</div>';$('msg').textContent='Sin animales detectados.';return}
+    if(!list.length){
+      if(!retried&&tf.getBackend()!=='cpu'){ // la GPU del celular puede calcular mal: se prueba en modo compatible
+        busy=false;$('msg').textContent='No vi nada: probando en modo compatible (puede tardar un poco)…';
+        await loadModels(true);return analyze(c,true);
+      }
+      let dbg='';try{dbg=(await cls.classify(c,3)).map(x=>x.className.split(',')[0]+' '+Math.round(x.probability*100)+'%').join(', ')}catch(e){}
+      $('out').innerHTML='<div class="card"><h2>Sin resultado</h2>No veo ningún animal. Acércate, mejora la luz y que se vea el cuerpo completo.<div class="sub" style="margin-top:8px">Diagnóstico: motor '+tf.getBackend()+'. El clasificador ve: '+dbg+'</div></div>';
+      $('msg').textContent='Sin animales detectados.';return
+    }
+    if(retried&&!forceCpu){forceCpu=true;try{localStorage.setItem('huella-cpu','1')}catch(e){}}
     const sx=$('shot').getContext('2d');
     list.forEach((r,i)=>drawBox(sx,r.bbox,i+1,c.width));
-    let h='<div class="sub" style="margin:4px 0">'+list.length+' animal'+(list.length>1?'es detectados':' detectado')+'</div>';
+    let h=forceCpu?'<div class="warn">Modo compatible activado: tu celular no procesaba bien con la GPU. Es más lento pero más exacto.</div>':'';
+    h+='<div class="sub" style="margin:4px 0">'+list.length+' animal'+(list.length>1?'es detectados':' detectado')+'</div>';
     for(let i=0;i<list.length;i++){
       const r=list[i],b=r.bbox,cr=crop(c,b),g=await group(cr);
       let kind=r.class,conf=r.score;
